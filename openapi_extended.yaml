@@ -1,0 +1,174 @@
+openapi: 3.0.0
+info:
+  title: API Biblioteca UTN - Gestión de Inventarios (Extendida)
+  version: 1.1.0
+  description: Contrato de interfaz para el sistema de biblioteca con funcionalidades extendidas de devoluciones y listados añadidas en la implementación en Node.js.
+
+servers:
+  - url: http://localhost:3000
+    description: Servidor Local (Node.js)
+
+paths:
+  # --- ENTIDAD: LIBRO ---
+  /libros:
+    get:
+      summary: Listar todos los libros
+      responses:
+        '200':
+          description: Éxito al obtener el catálogo
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Libro'
+    post:
+      summary: Registrar nuevo libro
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Libro'
+      responses:
+        '201':
+          description: Libro creado
+        '400':
+          description: Error en los datos enviados o validación de ISBN fallida
+
+  # --- ENTIDAD: AUTOR ---
+  /autores:
+    get:
+      summary: Listar todos los autores
+      responses:
+        '200':
+          description: Lista de autores registrados
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Autor'
+    post:
+      summary: Crear un autor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Autor'
+      responses:
+        '201':
+          description: Autor registrado
+        '400':
+          description: Nombre de autor faltante
+
+  # --- ENTIDAD: PRÉSTAMO ---
+  /prestamos:
+    get:
+      summary: Listar todos los préstamos
+      responses:
+        '200':
+          description: Lista de préstamos realizados
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PrestamoResponse'
+    post:
+      summary: Generar un préstamo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrestamoRequest'
+      responses:
+        '201':
+          description: Préstamo creado exitosamente (Reduce stock de ejemplares en 1)
+        '400':
+          description: No hay ejemplares disponibles para préstamo (stock = 0)
+        '404':
+          description: El libro solicitado no existe
+
+  /prestamos/{id}/devolucion:
+    post:
+      summary: Retornar un libro prestado
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: integer
+          required: true
+          description: ID numérico del préstamo específico
+      responses:
+        '200':
+          description: Devolución procesada correctamente. Aumenta stock de ejemplares en 1.
+        '400':
+          description: El préstamo ya había sido devuelto.
+        '404':
+          description: Préstamo no encontrado.
+
+components:
+  schemas:
+    Libro:
+      type: object
+      required:
+        - titulo
+        - isbn
+        - ejemplares
+      properties:
+        id:
+          type: integer
+        titulo:
+          type: string
+        isbn:
+          type: string
+          pattern: '^[0-9]{13}$'
+        ejemplares:
+          type: integer
+          minimum: 0
+
+    Autor:
+      type: object
+      required:
+        - nombre
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        nacionalidad:
+          type: string
+
+    PrestamoRequest:
+      type: object
+      required:
+        - id_libro
+        - fecha_inicio
+      properties:
+        id_libro:
+          type: integer
+        fecha_inicio:
+          type: string
+          format: date
+        dias_prestamo:
+          type: integer
+          default: 5
+
+    PrestamoResponse:
+      type: object
+      properties:
+        id_prestamo:
+          type: integer
+        id_libro:
+          type: integer
+        fecha_inicio:
+          type: string
+          format: date
+        dias_prestamo:
+          type: integer
+        devuelto:
+          type: boolean
+          description: Indica si el préstamo ya fue entregado.
